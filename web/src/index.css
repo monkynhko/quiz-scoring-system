@@ -490,3 +490,7 @@ table.regs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .sb-team.sent .sb-mark { color: var(--green); }
 .team-chip-note { font-size: 0.78rem; color: var(--yellow); }
 .dup-note { border: 1px solid var(--yellow); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: 0.9rem; }
+
+/* ---------- Navigácia organizátora ---------- */
+.admin-nav { position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; padding: 8px 4px; margin: 0 0 10px; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--line); }
+.admin-nav .button { white-space: nowrap; flex: 0 0 auto; }
