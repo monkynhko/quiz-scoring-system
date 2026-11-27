@@ -2,6 +2,7 @@
 //  kind = 'registration' – potvrdenie registrácie + pokyny k platbe (verejné volanie hneď po registrácii, iba raz, do 1 h)
 //  kind = 'tickets'      – lístky po zaplatení (iba admin)
 //  kind = 'reminder'     – výzva „Potvrďte účasť“ pred kvízom (iba admin)
+//  kind = 'promoted'     – tím z čakacej listiny bol zaradený do zoznamu (iba admin, po potvrdení v administrácii)
 // resend: true – opakované odoslanie (iba admin)
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -47,7 +48,7 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   const { token, resend, kind = 'registration' } = await req.json().catch(() => ({}))
   if (typeof token !== 'string' || !/^[0-9a-f-]{36}$/i.test(token)) return json({ error: 'bad_token' }, 400)
-  if (!['registration', 'tickets', 'reminder'].includes(kind)) return json({ error: 'bad_kind' }, 400)
+  if (!['registration', 'tickets', 'reminder', 'promoted'].includes(kind)) return json({ error: 'bad_kind' }, 400)
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
@@ -69,7 +70,7 @@ Deno.serve(async (req) => {
     if (Date.now() - new Date(reg.created_at).getTime() > 60 * 60 * 1000) return json({ error: 'too_late' }, 400)
   }
   if (kind === 'tickets' && reg.payment_status !== 'paid') return json({ error: 'not_paid' }, 400)
-  if (kind === 'reminder' && reg.status !== 'confirmed') return json({ error: 'not_confirmed' }, 400)
+  if ((kind === 'reminder' || kind === 'promoted') && reg.status !== 'confirmed') return json({ error: 'not_confirmed' }, 400)
 
   const ev = reg.events as unknown as { title: string; starts_at: string; venue: string; shop_open: boolean; payment_iban: string | null; payment_beneficiary: string | null; door_price_per_person_cents: number; change_deadline_hours: number }
   const link = `${SITE_URL}/listky/${token}`
@@ -96,11 +97,15 @@ Deno.serve(async (req) => {
       <p style="margin:14px 0 0;font-size:13px;color:${C.muted};line-height:1.5">Počet členov môžete zmeniť alebo registráciu zrušiť do ${esc(when(new Date(new Date(ev.starts_at).getTime() - ev.change_deadline_hours * 3600e3).toISOString()))}. Potom už môžete členov len pridať.</p>
       ${button(link, 'Zobraziť lístky')}`)
   } else if (reg.status === 'waitlist') {
-    subject = `Čakacia listina – ${reg.team_name} | ${ev.title}`
+    subject = `Čakacia listina – zatiaľ nie ste zaregistrovaní | ${reg.team_name} | ${ev.title}`
     html = layout('Ste na čakacej listine', `${info}
-      <p style="margin:0;line-height:1.5">Kapacita je momentálne naplnená. Ak sa uvoľní miesto, ozveme sa vám e-mailom.</p>`)
+      <p style="margin:0 0 10px;line-height:1.5"><b style="color:${C.yellow}">Zatiaľ nie ste zaregistrovaní.</b> Kapacita kvízu je naplnená, váš tím je na čakacej listine.</p>
+      <p style="margin:0 0 10px;line-height:1.5">Ak sa uvoľní miesto, administrátor vás zaradí do zoznamu a pošle vám e-mail s ďalšími pokynmi. Dovtedy nemusíte nič robiť a <b>nemusíte sa registrovať znova</b>.</p>
+      <p style="margin:0;line-height:1.5;color:${C.muted}">Stav môžete kedykoľvek skontrolovať na stránke nižšie.</p>
+      ${button(link, 'Stav mojej registrácie')}`)
   } else {
-    subject = `Registrácia prijatá – ${reg.team_name} | ${ev.title}`
+    const promoted = kind === 'promoted'
+    subject = promoted ? `Uvoľnilo sa miesto – ste zaradení | ${reg.team_name} | ${ev.title}` : `Registrácia prijatá – ${reg.team_name} | ${ev.title}`
     const payment = ev.shop_open && ev.payment_iban
       ? `<p style="margin:0 0 8px;line-height:1.5">Na úhradu: <b style="color:${C.yellow};font-size:18px">${eur(due)}</b>. Najjednoduchšie je naskenovať QR kód na platbu na stránke registrácie, alebo zadajte platbu ručne:</p>
          <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:14px;color:${C.text};margin:0 0 6px">
@@ -114,7 +119,10 @@ Deno.serve(async (req) => {
     const deadline = when(new Date(new Date(ev.starts_at).getTime() - ev.change_deadline_hours * 3600e3).toISOString())
     const rules = `<p style="margin:14px 0 0;font-size:13px;color:${C.muted};line-height:1.5">
       Počet členov môžete zmeniť alebo registráciu zrušiť cez odkaz nižšie do <b style="color:${C.text}">${esc(deadline)}</b>. Potom už môžete členov len pridať.</p>`
-    html = layout('Registrácia prijatá!', `${info}${payment}${rules}${button(link, 'Moja registrácia')}`)
+    const intro = promoted
+      ? `<p style="margin:0 0 14px;line-height:1.5"><b style="color:${C.yellow}">Uvoľnilo sa miesto a váš tím je zaradený do zoznamu.</b> Odteraz ste zaregistrovaní.</p>`
+      : ''
+    html = layout(promoted ? 'Ste v zozname!' : 'Registrácia prijatá!', `${info}${intro}${payment}${rules}${button(link, 'Moja registrácia')}`)
   }
 
   const r = await fetch('https://api.resend.com/emails', {

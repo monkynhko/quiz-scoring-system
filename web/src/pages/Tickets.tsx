@@ -57,7 +57,7 @@ export default function Tickets() {
 
         {reg.status === 'waitlist' && (
           <p className="alert">
-            Ste na <strong>čakacej listine</strong>. Ak sa uvoľní miesto, pošleme vám lístky e-mailom.
+            Ste na <strong>čakacej listine</strong> – zatiaľ <strong>nie ste zaregistrovaní</strong>. Ak sa uvoľní miesto, administrátor vás zaradí do zoznamu a pošle vám e-mail s ďalšími pokynmi. Nemusíte sa registrovať znova ani nič robiť.
           </p>
         )}
         {reg.status === 'cancelled' && <p className="alert">Táto registrácia bola zrušená.</p>}

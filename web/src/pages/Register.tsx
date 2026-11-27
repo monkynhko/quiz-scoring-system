@@ -58,7 +58,7 @@ export default function Register() {
         <p className="alert">Registrácia na tento kvíz je momentálne zatvorená.</p>
       ) : (
         <form onSubmit={submit} className="form">
-          {full && <p className="alert">Kapacita je naplnená. Zaradíme vás na čakaciu listinu a ozveme sa, ak sa uvoľní miesto.</p>}
+          {full && <p className="alert">Kapacita je naplnená. Zaradíme vás na čakaciu listinu – zatiaľ nebudete zaregistrovaní. Ak sa uvoľní miesto, administrátor vás zaradí do zoznamu a pošle vám e-mail.</p>}
 
           <label>
             Názov tímu

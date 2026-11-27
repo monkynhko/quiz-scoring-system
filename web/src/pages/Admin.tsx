@@ -247,7 +247,15 @@ function Registrations({ event }: { event: EventRow }) {
   const purge = (r: Reg) => confirm(`Natrvalo zmazať zrušenú registráciu „${r.team_name}“ (${r.email})? Toto sa nedá vrátiť.`) &&
     act(r, () => supabase.from('registrations').delete().eq('id', r.id))
   const cancel = (r: Reg) => confirm(`Zrušiť registráciu tímu „${r.team_name}“?`) && act(r, () => supabase.from('registrations').update({ status: 'cancelled' }).eq('id', r.id))
-  const confirmReg = (r: Reg) => act(r, () => supabase.rpc('confirm_registration', { p_registration_id: r.id }))
+  const confirmReg = async (r: Reg) => {
+    if (!confirm(`Zaradiť tím „${r.team_name}“ z čakacej listiny do zoznamu?\nTímu odíde e-mail na ${r.email}: „Uvoľnilo sa miesto, ste zaradení“ s pokynmi.`)) return
+    await act(r, async () => {
+      const c = await supabase.rpc('confirm_registration', { p_registration_id: r.id })
+      if (c.error) return c
+      const m = await supabase.functions.invoke('send-registration-email', { body: { token: r.manage_token, kind: 'promoted', resend: true } })
+      return { error: m.error ? { message: 'Tím je zaradený, ale e-mail sa nepodarilo odoslať (použite tlačidlo E-mail): ' + m.error.message } : null }
+    })
+  }
   const resend = (r: Reg) => {
     const kind = r.payment_status === 'paid' ? 'tickets' : 'registration'
     return confirm(`Poslať e-mail ${kind === 'tickets' ? 's lístkami' : 's potvrdením registrácie a pokynmi k platbe'} na ${r.email}?`) &&
@@ -337,7 +345,7 @@ function Registrations({ event }: { event: EventRow }) {
                         <button className="button button-small" onClick={() => setPaid(r, 'cash')}>Hotovosť ✓</button>
                       </>}
                       {r.payment_status === 'paid' && <button className="button button-small button-ghost" onClick={() => setPaid(r, null)}>Zrušiť platbu</button>}
-                      {r.status === 'waitlist' && <button className="button button-small" onClick={() => confirmReg(r)}>Potvrdiť</button>}
+                      {r.status === 'waitlist' && <button className="button button-small" title="Zaradí tím do zoznamu a pošle mu e-mail" onClick={() => confirmReg(r)}>Zaradiť + e-mail</button>}
                       {r.status !== 'cancelled' && <button className="button button-small button-ghost" onClick={() => resend(r)}>E-mail</button>}
                       <a className="button button-small button-ghost" href={`/listky/${r.manage_token}`} target="_blank" rel="noreferrer">Lístky</a>
                       {r.status !== 'cancelled' && <button className="button button-small button-danger" onClick={() => cancel(r)}>Zrušiť</button>}

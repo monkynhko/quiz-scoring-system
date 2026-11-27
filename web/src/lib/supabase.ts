@@ -59,7 +59,8 @@ export type RegistrationView = {
 // Chyby z SQL funkcií (raise exception '...') → text pre používateľa
 export function friendlyError(message: string | undefined): string {
   const m = message ?? ''
-  if (m.includes('team_name_taken')) return 'Tím s týmto názvom je už prihlásený. Zvoľte prosím iný názov.'
+  if (m.includes('team_name_waitlist')) return 'Tím s týmto názvom už je na čakacej listine. Zatiaľ NIE je zaradený do kvízu – ak sa uvoľní miesto, administrátor ho zaradí a pošle vám e-mail. Registrovať sa znova nemusíte.'
+  if (m.includes('team_name_taken')) return 'Tím s týmto názvom je už zaregistrovaný. Ak je to váš tím, použite odkaz z potvrdzovacieho e-mailu, inak zvoľte prosím iný názov.'
   if (m.includes('registration_closed')) return 'Registrácia na tento kvíz je momentálne zatvorená.'
   if (m.includes('invalid_team_size')) return 'Neplatný počet členov tímu.'
   if (m.includes('event_not_found')) return 'Kvíz sa nenašiel.'
