@@ -47,7 +47,7 @@ function AdminNav() {
   return (
     <nav className="admin-nav" aria-label="Organizátorské stránky">
       {items.map(([href, label]) => (
-        <a key={href} href={href} className={`button button-small ${path === href ? '' : 'button-ghost'}`} aria-current={path === href ? 'page' : undefined}>{label}</a>
+        <a key={href} href={href} className="button button-small" aria-current={path === href ? 'page' : undefined}>{label}</a>
       ))}
     </nav>
   )

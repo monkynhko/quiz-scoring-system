@@ -492,5 +492,6 @@ table.regs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .dup-note { border: 1px solid var(--yellow); border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: 0.9rem; }
 
 /* ---------- Navigácia organizátora ---------- */
-.admin-nav { position: sticky; top: 0; z-index: 20; display: flex; gap: 8px; padding: 8px 4px; margin: 0 0 10px; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--line); }
-.admin-nav .button { white-space: nowrap; flex: 0 0 auto; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.admin-nav .button { flex: 1 1 auto; text-align: center; white-space: nowrap; }
+.admin-nav .button[aria-current="page"] { background: transparent; border: 1px solid var(--pink); color: var(--pink-soft); box-shadow: none; pointer-events: none; }
