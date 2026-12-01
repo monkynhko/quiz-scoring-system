@@ -4,6 +4,7 @@ import { time, roundLabel, roundOf } from '../lib/format'
 import { Spinner } from '../components'
 import { AdminGate } from '../AdminGate'
 import { ResultsPostModal } from '../ResultsPostModal'
+import { BreakControl } from '../BreakTimer'
 
 // Opravovanie: AI hodnotí hárky na serveri, sem prichádzajú iba pochybné odpovede.
 // Každý opravovateľ dostane inú odpoveď (zámok v databáze), súčty počíta databáza.
@@ -53,6 +54,7 @@ function GradingScreen() {
           {quizzes.map((q) => <option key={q.id} value={q.id}>{q.title}{q.created_at.startsWith('2000') ? ' (test)' : ''}</option>)}
         </select>
         <span className="cta-row">
+          {quiz && !quiz.created_at.startsWith('2000') && <BreakControl quizId={quiz.id} />}
           <a className="button button-small button-ghost" href="/priprava">Príprava kvízu</a>
           {quiz && !quiz.created_at.startsWith('2000') && <button className="button button-small button-ghost" onClick={() => setPost(true)}>🏆 Výsledky na FB/IG</button>}
           <a className="button button-small button-ghost" href={quiz?.created_at.startsWith('2000') ? `/odovzdane?kviz=${quiz.id}` : '/odovzdane'} target="_blank">Kto odovzdal ↗</a>

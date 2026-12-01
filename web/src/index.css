@@ -495,3 +495,15 @@ table.regs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .admin-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .admin-nav .button { flex: 1 1 auto; text-align: center; white-space: nowrap; }
 .admin-nav .button[aria-current="page"] { background: transparent; border: 1px solid var(--pink); color: var(--pink-soft); box-shadow: none; pointer-events: none; }
+
+/* Prestávkový časovač na projektore */
+.break-banner { display: flex; align-items: center; justify-content: center; gap: clamp(16px, 4vw, 60px); margin: 0 0 14px; padding: 10px 20px;
+  border: 3px solid #fa14c3; border-radius: 24px; background: rgba(14, 6, 30, .85); box-shadow: 0 0 22px #fa14c3, inset 0 0 18px rgba(250, 20, 195, .35); }
+.break-banner .break-label { font-size: clamp(22px, 3.2vw, 52px); font-weight: 800; letter-spacing: .3em; color: #ffb3f2; text-shadow: 0 0 10px #fa14c3, 0 0 28px #fa14c3; }
+.break-banner .break-time { font-family: ui-monospace, "DejaVu Sans Mono", Consolas, monospace; font-weight: 800; font-size: clamp(44px, 8vw, 130px); line-height: 1; color: #fff;
+  text-shadow: 0 0 12px #00e5ff, 0 0 38px #00e5ff, 0 0 80px #00e5ff; }
+.break-banner.low .break-time { color: #ffd0e0; text-shadow: 0 0 12px #ff2878, 0 0 38px #ff2878, 0 0 80px #ff2878; }
+.break-banner.done { animation: breakblink 1s steps(2, start) infinite; }
+@keyframes breakblink { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .break-banner.done { animation: none; } }
+.break-control { align-items: center; gap: 8px; }

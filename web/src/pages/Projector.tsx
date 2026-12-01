@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { roundShort } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { Spinner } from '../components'
+import { BreakBanner } from '../BreakTimer'
 
 // Priebežné poradie aktuálneho kvízu – iba zverejnené kolá (databáza nezverejnené body verejnosti nevydá).
 // /projektor = veľké písmo na plátno, /live = pre mobily.
@@ -17,6 +18,7 @@ export default function Projector({ big = true }: { big?: boolean }) {
   const [rounds, setRounds] = useState<{ id: string; name: string }[]>([])
   const [rows, setRows] = useState<Row[]>()
   const [updated, setUpdated] = useState<Date>()
+  const [quizId, setQuizId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     let quizId = params.get('kviz')
@@ -44,6 +46,7 @@ export default function Projector({ big = true }: { big?: boolean }) {
       const perRound = published.map((rd) => m?.get(rd.id) ?? null)
       return { team: team.name, perRound, total: perRound.reduce<number>((a, b) => a + (b ?? 0), 0) }
     }).sort((a, b) => b.total - a.total || a.team.localeCompare(b.team, 'sk'))
+    setQuizId(quizId)
     setTitle(q.data?.title)
     setRounds(published)
     setRows(list)
@@ -64,6 +67,7 @@ export default function Projector({ big = true }: { big?: boolean }) {
 
   return (
     <div className={`projector ${big ? 'big' : ''}`}>
+      <BreakBanner quizId={quizId} />
       <div className="projector-head">
         <h1>{title ? `Priebežné poradie · ${title}` : 'Priebežné poradie'}</h1>
         {big && <button className="button button-small button-ghost" onClick={() => document.documentElement.requestFullscreen?.()}>Celá obrazovka</button>}
