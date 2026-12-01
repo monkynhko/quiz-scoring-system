@@ -5,6 +5,7 @@ import { Spinner } from '../components'
 import { AdminGate } from '../AdminGate'
 import { ResultsPostModal } from '../ResultsPostModal'
 import { BreakControl } from '../BreakTimer'
+import { BonusModal } from '../BonusModal'
 
 // Opravovanie: AI hodnotí hárky na serveri, sem prichádzajú iba pochybné odpovede.
 // Každý opravovateľ dostane inú odpoveď (zámok v databáze), súčty počíta databáza.
@@ -28,6 +29,7 @@ function GradingScreen() {
   const [rounds, setRounds] = useState<Round[]>([])
   const [roundId, setRoundId] = useState<string>()
   const [post, setPost] = useState(false)
+  const [bonus, setBonus] = useState(false)
 
   const loadQuizzes = useCallback(async () => {
     const { data } = await supabase.from('quizzes').select('id, title, event_id, created_at, submit_open, submit_round_id, submit_closes_at').order('created_at', { ascending: false }).limit(30)
@@ -56,6 +58,7 @@ function GradingScreen() {
         <span className="cta-row">
           {quiz && !quiz.created_at.startsWith('2000') && <BreakControl quizId={quiz.id} />}
           <a className="button button-small button-ghost" href="/priprava">Príprava kvízu</a>
+          {quiz && <button className="button button-small button-ghost" onClick={() => setBonus(true)}>🎯 Bonus</button>}
           {quiz && !quiz.created_at.startsWith('2000') && <button className="button button-small button-ghost" onClick={() => setPost(true)}>🏆 Výsledky na FB/IG</button>}
           <a className="button button-small button-ghost" href={quiz?.created_at.startsWith('2000') ? `/odovzdane?kviz=${quiz.id}` : '/odovzdane'} target="_blank">Kto odovzdal ↗</a>
           <a className="button button-small button-ghost" href={quiz?.created_at.startsWith('2000') ? `/projektor?kviz=${quiz.id}` : '/projektor'} target="_blank">Projektor ↗</a>
@@ -68,6 +71,7 @@ function GradingScreen() {
           </button>
         ))}
       </nav>
+      {bonus && quiz && <BonusModal quizId={quiz.id} title={quiz.title} onClose={() => setBonus(false)} />}
       {post && quiz && <ResultsPostModal quiz={quiz} onClose={() => setPost(false)} />}
       {quiz && round ? <RoundPanel key={round.id} quiz={quiz} round={round} onQuizChanged={loadQuizzes} onRoundChanged={loadRounds} /> : <p className="card muted center">Kvíz nemá kolá. Nastavte ich v Príprave kvízu.</p>}
     </div>

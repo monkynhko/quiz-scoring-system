@@ -507,3 +507,5 @@ table.regs { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 @keyframes breakblink { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .break-banner.done { animation: none; } }
 .break-control { align-items: center; gap: 8px; }
+.bonus-body { padding: 4px 2px; max-height: 70vh; overflow: auto; }
+.regs tr.tie td { background: rgba(255, 210, 63, .10); }

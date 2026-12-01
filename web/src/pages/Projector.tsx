@@ -4,11 +4,12 @@ import { roundShort } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import { Spinner } from '../components'
 import { BreakBanner } from '../BreakTimer'
+import { rankTeams, bonusDiff } from '../lib/rank'
 
 // Priebežné poradie aktuálneho kvízu – iba zverejnené kolá (databáza nezverejnené body verejnosti nevydá).
 // /projektor = veľké písmo na plátno, /live = pre mobily.
 
-type Row = { team: string; perRound: (number | null)[]; total: number }
+type Row = { team: string; perRound: (number | null)[]; total: number; bonusDiff: number | null }
 
 const fmt = (n: number | null) => (n == null ? '' : Number.isInteger(n) ? String(n) : String(n).replace('.5', '½'))
 
@@ -28,8 +29,8 @@ export default function Projector({ big = true }: { big?: boolean }) {
     }
     if (!quizId) { setRows([]); return }
     const [q, t, r] = await Promise.all([
-      supabase.from('quizzes').select('title').eq('id', quizId).single(),
-      supabase.from('teams').select('id, name').eq('quiz_id', quizId),
+      supabase.from('quizzes').select('title, bonus_answer').eq('id', quizId).single(),
+      supabase.from('teams').select('id, name, bonus_guess').eq('quiz_id', quizId),
       supabase.from('rounds').select('id, name, round_order, published_at').eq('quiz_id', quizId).order('round_order'),
     ])
     const published = ((r.data ?? []) as { id: string; name: string; published_at: string | null }[]).filter((x) => x.published_at)
@@ -41,11 +42,11 @@ export default function Projector({ big = true }: { big?: boolean }) {
       if (!byTeam.has(s.team_id)) byTeam.set(s.team_id, new Map())
       byTeam.get(s.team_id)!.set(s.round_id, Number(s.score))
     }
-    const list = ((t.data ?? []) as { id: string; name: string }[]).map((team) => {
+    const list = ((t.data ?? []) as { id: string; name: string; bonus_guess: number | null }[]).map((team) => {
       const m = byTeam.get(team.id)
       const perRound = published.map((rd) => m?.get(rd.id) ?? null)
-      return { team: team.name, perRound, total: perRound.reduce<number>((a, b) => a + (b ?? 0), 0) }
-    }).sort((a, b) => b.total - a.total || a.team.localeCompare(b.team, 'sk'))
+      return { team: team.name, perRound, total: perRound.reduce<number>((a, b) => a + (b ?? 0), 0), bonusDiff: bonusDiff(team.bonus_guess, (q.data as { bonus_answer?: number | null } | null)?.bonus_answer) }
+    })
     setQuizId(quizId)
     setTitle(q.data?.title)
     setRounds(published)
@@ -61,9 +62,8 @@ export default function Projector({ big = true }: { big?: boolean }) {
   }, [load])
 
   if (!rows) return <Spinner />
-  // poradie s delenými miestami
-  let place = 0, prev = -1
-  const ranked = rows.map((r, i) => { if (r.total !== prev) { place = i + 1; prev = r.total } return { ...r, place } })
+  // poradie s delenými miestami; pri rovnosti bodov rozhoduje bonusová otázka
+  const ranked = rankTeams(rows.map((r) => ({ ...r, name: r.team })))
 
   return (
     <div className={`projector ${big ? 'big' : ''}`}>

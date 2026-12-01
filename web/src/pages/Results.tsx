@@ -2,14 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { roundLabel, roundShort } from '../lib/format'
 import { supabase } from '../lib/supabase'
+import { rankTeams, bonusDiff } from '../lib/rank'
 import { Spinner } from '../components'
 
 // Výsledky a liga – náhrada starého leaderboardu (/vysledky/).
 // Verejnosť dostane z databázy iba zverejnené kolá, takže počas kvízu tu nič neunikne.
 
 type Season = { id: string; name: string; is_active: boolean }
-type Quiz = { id: string; title: string; created_at: string; season_id: string | null }
-type Team = { id: string; name: string; quiz_id: string }
+type Quiz = { id: string; title: string; created_at: string; season_id: string | null; bonus_answer?: number | null }
+type Team = { id: string; name: string; quiz_id: string; bonus_guess?: number | null }
 type Round = { id: string; quiz_id: string; name: string; round_order: number }
 type Topic = { id: string; round_id: string; category_id: string | null; topic_order: number; max_points: number | null; name: string | null }
 type Cat = { id: string; name: string; icon: string | null }
@@ -44,7 +45,7 @@ type QuizData = { teams: Team[]; rounds: Round[]; topics: Topic[]; ts: TopicScor
 
 async function loadQuizzes(quizIds: string[]): Promise<QuizData> {
   const [teams, rounds] = await Promise.all([
-    fetchIn<Team>('teams', 'id, name, quiz_id', 'quiz_id', quizIds),
+    fetchIn<Team>('teams', 'id, name, quiz_id, bonus_guess', 'quiz_id', quizIds),
     fetchIn<Round>('rounds', 'id, quiz_id, name, round_order', 'quiz_id', quizIds),
   ])
   const rIds = rounds.map((r) => r.id)
@@ -66,7 +67,7 @@ export default function Results() {
   useEffect(() => {
     Promise.all([
       supabase.from('seasons').select('id, name, is_active').order('start_date').order('created_at'),
-      supabase.from('quizzes').select('id, title, created_at, season_id').gt('created_at', '2001-01-01').order('created_at', { ascending: false }),
+      supabase.from('quizzes').select('id, title, created_at, season_id, bonus_answer').gt('created_at', '2001-01-01').order('created_at', { ascending: false }),
       supabase.from('categories').select('id, name, icon'),
     ]).then(([s, q, c]) => {
       if (s.error || q.error) { setError(true); return }
@@ -124,13 +125,9 @@ export default function Results() {
 
 // ---------------------------------------------------------------- jeden kvíz
 
-type TeamRow = { id: string; name: string; perRound: number[]; total: number; topics: { round: number; name: string; icon: string; score: number; max: number }[]; place: number }
+type TeamRow = { id: string; name: string; bonusDiff?: number | null; perRound: number[]; total: number; topics: { round: number; name: string; icon: string; score: number; max: number }[]; place: number }
 
-function rankRows<T extends { total: number; name: string }>(rows: T[]): (T & { place: number })[] {
-  const sorted = [...rows].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, 'sk'))
-  let place = 0, prev = NaN
-  return sorted.map((r, i) => { if (r.total !== prev) { place = i + 1; prev = r.total } return { ...r, place } })
-}
+const rankRows = rankTeams
 
 function QuizResults({ quiz, cats }: { quiz: Quiz; cats: Map<string, Cat> }) {
   const [data, setData] = useState<QuizData>()
@@ -161,7 +158,7 @@ function QuizResults({ quiz, cats }: { quiz: Quiz; cats: Map<string, Cat> }) {
         }
         return sum
       })
-      return { id: team.id, name: team.name, perRound, total: perRound.reduce((a, b) => a + b, 0), topics }
+      return { id: team.id, name: team.name, perRound, total: perRound.reduce((a, b) => a + b, 0), topics, bonusDiff: bonusDiff(team.bonus_guess, quiz.bonus_answer) }
     }).filter((r) => r.perRound.length && (r.total > 0 || data.rs.some((s) => s.team_id === r.id) || data.ts.some((s) => s.team_id === r.id))))
 
     const roundWinners = published.map((rd, ri) => {

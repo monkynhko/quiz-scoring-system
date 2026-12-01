@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase, type PublicEvent } from './lib/supabase'
+import { rankTeams, bonusDiff } from './lib/rank'
 import { dateLong, time } from './lib/format'
 import { drawResultsImage, type ResultRow } from './lib/socialImage'
 
@@ -22,18 +23,17 @@ export function ResultsPostModal({ quiz, onClose }: { quiz: Quiz; onClose: () =>
 
   useEffect(() => {
     (async () => {
-      const [{ data: teams }, { data: rounds }, ev] = await Promise.all([
-        supabase.from('teams').select('id, name').eq('quiz_id', quiz.id),
+      const [{ data: teams }, { data: qz }, { data: rounds }, ev] = await Promise.all([
+        supabase.from('teams').select('id, name, bonus_guess').eq('quiz_id', quiz.id),
+        supabase.from('quizzes').select('bonus_answer').eq('id', quiz.id).single(),
         supabase.from('rounds').select('id').eq('quiz_id', quiz.id),
         supabase.rpc('public_events'),
       ])
       const { data: sc } = await supabase.from('scores').select('team_id, score').in('round_id', (rounds ?? []).map((r) => r.id))
       const tot = new Map<string, number>()
       for (const s of sc ?? []) tot.set(s.team_id, (tot.get(s.team_id) ?? 0) + Number(s.score))
-      const list = (teams ?? []).filter((t) => tot.has(t.id)).map((t) => ({ team: t.name, total: tot.get(t.id)! }))
-        .sort((a, b) => b.total - a.total || a.team.localeCompare(b.team, 'sk'))
-      let place = 0, prev = NaN
-      const ranked = list.map((r, i) => { if (r.total !== prev) { place = i + 1; prev = r.total } return { ...r, place } })
+      const list = (teams ?? []).filter((t) => tot.has(t.id)).map((t) => ({ team: t.name, name: t.name, total: tot.get(t.id)!, bonusDiff: bonusDiff(t.bonus_guess, qz?.bonus_answer) }))
+      const ranked = rankTeams(list)
       const upcoming = ((ev.data ?? []) as PublicEvent[]).find((e) => new Date(e.starts_at) > new Date()) ?? null
       setRows(ranked); setNext(upcoming)
       const medals = ['🥇', '🥈', '🥉']
