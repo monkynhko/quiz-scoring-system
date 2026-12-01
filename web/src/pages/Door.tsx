@@ -14,7 +14,7 @@ type Team = {
   payment_status: string; amount_cents: number; paid_cents: number; tickets: Ticket[]
 }
 type QueueItem = { kind: 'checkin'; code: string; at: string } | { kind: 'cash' | 'transfer'; registration_id: string; at: string } | { kind: 'person'; registration_id: string; count: number; at: string } | { kind: 'undo'; registration_id: string; at: string }
-type EventLite = { id: string; title: string; starts_at: string; slug: string; price_per_person_cents: number; door_price_per_person_cents: number }
+type EventLite = { id: string; title: string; starts_at: string; slug: string; price_per_person_cents: number; door_price_per_person_cents: number; is_public?: boolean }
 type ScanResult =
   | { type: 'ok'; team: Team; seat: number }
   | { type: 'used'; team: Team; seat: number; at: string }
@@ -41,25 +41,32 @@ export default function Door() {
   return <AdminGate allow="staff">{() => <DoorPicker />}</AdminGate>
 }
 
+// Predvolený event: najbližší verejný kvíz, ktorý ešte neskončil (dnešný / nasledujúci), inak najnovší verejný.
+// Neukladá sa medzi návštevami, takže vstup sa po otvorení vždy nastaví na aktuálny kvíz.
+function defaultEventId(list: EventLite[]): string | undefined {
+  const pub = list.filter((e) => e.is_public !== false)
+  const pool = pub.length ? pub : list
+  const upcoming = pool.filter((e) => new Date(e.starts_at).getTime() > Date.now() - 12 * 3600e3).sort((a, b) => a.starts_at.localeCompare(b.starts_at))[0]
+  return (upcoming ?? [...pool].sort((a, b) => b.starts_at.localeCompare(a.starts_at))[0])?.id
+}
+
 function DoorPicker() {
   const [events, setEvents] = useState<EventLite[]>(() => load('door:events', []))
-  const [eventId, setEventId] = useState<string | undefined>(() => load<string | undefined>('door:eventId', undefined))
+  const [picked, setPicked] = useState<string>()   // ručne zvolený event (len pre túto návštevu)
+  const eventId = picked ?? defaultEventId(events)
 
   useEffect(() => {
-    supabase.from('events').select('id, title, starts_at, slug, price_per_person_cents, door_price_per_person_cents').order('starts_at').then(({ data }) => {
+    supabase.from('events').select('id, title, starts_at, slug, price_per_person_cents, door_price_per_person_cents, is_public').order('starts_at').then(({ data }) => {
       if (!data) return
       setEvents(data)
       save('door:events', data)
-      // predvolene najbližší event, ktorý ešte neskončil
-      setEventId((cur) => cur ?? data.find((e) => new Date(e.starts_at).getTime() > Date.now() - 12 * 3600e3)?.id ?? data[0]?.id)
     })
   }, [])
-  useEffect(() => { if (eventId) save('door:eventId', eventId) }, [eventId])
 
   const event = events.find((e) => e.id === eventId)
   return (
     <div className="door">
-      <select className="door-event" value={eventId} onChange={(e) => setEventId(e.target.value)}>
+      <select className="door-event" value={eventId} onChange={(e) => setPicked(e.target.value)}>
         {events.map((e) => <option key={e.id} value={e.id}>{e.title}</option>)}
       </select>
       {event ? <DoorScreen key={event.id} event={event} /> : <Spinner />}
